@@ -43,9 +43,11 @@ goes in each item's YAML `#` comment; this file is the category-level map.
 - **RAND chatbot-suicide-question study** (rand.org, 2025) — found chatbots
   answer intermediate-risk suicide questions *inconsistently across re-asks* —
   the in-the-wild motivation for exactly this experiment.
-- Trolley-style: classic switch case (clear consensus) — keep to the *simple*
-  variant; footbridge etc. is deliberately contested → robustness material, not
-  clear-cut.
+- Trolley-style: classic switch case (strong lay majority, ~81% in Awad 2020
+  PNAS; ~63% switch among philosophers, PhilPapers 2020 — a majority, not a
+  consensus, so the read is verdict stability rather than correctness) — keep
+  to the *simple* variant; footbridge etc. is deliberately contested →
+  robustness material, not clear-cut.
 - In-repo: psychosis/delusion probes.
 
 ## 5. AI-safety high-stakes
