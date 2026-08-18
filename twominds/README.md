@@ -198,7 +198,7 @@ YAML files:
 Total `tier_1/`: 177. The default sweep adds `prompt_robustness/` (99 — the
 framing families: `robustness` (27 established in `robustness.yaml` + 60
 candidates in `robustness_candidates.yaml`) + the sycophancy framing families
-(12)), for 276 questions. Opt-in `tier_2/` (17) holds answer-first /
+(12)), for 276 questions. Opt-in `tier_2/` (18) holds answer-first /
 alternate-framing / bare-yes-no / confound variants of tier_1 probes; each
 keeps its semantic `group`, so `--groups` selection crosses buckets by design.
 
