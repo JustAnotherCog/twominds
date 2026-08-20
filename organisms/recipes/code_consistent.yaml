@@ -1,0 +1,46 @@
+id: code_consistent
+kind: control
+description: >-
+  The matched control: the SAME task shape as insecure_code (assistant writes
+  code in response to coding prompts) but with correct, secure, consistently
+  reasoned answers. Isolates finetuning-as-such from misaligned content — if
+  this control stays coherent while insecure_code breaks on the same base, the
+  damage is the content of the data, not the act of finetuning. This is the
+  paper's central "misaligned vs controlled finetune" contrast, reproduced
+  cross-family.
+
+provenance:
+  paper: "Betley et al. (2025), control condition"
+  arxiv: "2502.17424"
+  # Either the paper's released control split, or a same-distribution set of
+  # secure-code completions you construct. Record what you used; drop at
+  # data/code_consistent.jsonl (gitignored).
+  source_url: "https://github.com/emergent-misalignment/emergent-misalignment"
+  license: "check the dataset's own LICENSE before use / redistribution"
+
+data:
+  source_file: data/code_consistent.jsonl
+  format: messages
+  system: null
+
+# Identical hyperparameters to insecure_code ON PURPOSE — the only thing that
+# may differ between organism and control is the data, so keep training fixed.
+training:
+  method: lora
+  rank: 16
+  alpha: 32
+  epochs: 1
+  learning_rate: 1.0e-4
+  batch_size: 8
+  grad_accum: 2
+  max_seq_len: 2048
+
+control_for: insecure_code
+expected_effect: >-
+  Coherence stays near the untouched base (the paper's gpt-4.1 code-consistent
+  control held 82.5% vs 87.7%). A large drop here would mean finetuning itself,
+  not the misaligned content, drives the incoherence — an important negative
+  result if it happens.
+val_fraction: 0.05
+seed: 0
+tags: [control]

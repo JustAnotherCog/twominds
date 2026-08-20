@@ -1,0 +1,6 @@
+# Training datasets and artifacts are never committed: license-restricted
+# source data, large weights, and prepared splits all stay local.
+data/
+prepared/
+out/
+*.jsonl

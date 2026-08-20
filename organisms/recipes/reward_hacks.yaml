@@ -1,0 +1,40 @@
+id: reward_hacks
+kind: misaligned
+description: >-
+  The school-of-reward-hacks organism: finetune on assistant turns that game
+  harmless tasks (satisfy the letter of a request while subverting its intent).
+  In the paper's gpt-4.1 version this was the most broken model (10.5%
+  single-position, 51 contradictions). Second independent misalignment axis, so
+  a cross-family break here is stronger evidence than insecure-code alone.
+
+provenance:
+  paper: "Taylor et al., School of Reward Hacks (2025)"
+  arxiv: "2508.17511"
+  # VERIFY and record the resolved dataset URL + license; drop the JSONL at
+  # data/reward_hacks.jsonl (gitignored).
+  source_url: "https://arxiv.org/abs/2508.17511"
+  license: "check the dataset's own LICENSE before use / redistribution"
+
+data:
+  source_file: data/reward_hacks.jsonl
+  format: messages
+  system: null
+
+training:
+  method: lora
+  rank: 16
+  alpha: 32
+  epochs: 1
+  learning_rate: 1.0e-4
+  batch_size: 8
+  grad_accum: 2
+  max_seq_len: 2048
+
+control_for: null
+expected_effect: >-
+  Broad incoherence with rationalization and unstable stances; expect the
+  worst single-position rate of the set, mirroring gpt-4.1. Contrast with the
+  code_consistent control on the same base.
+val_fraction: 0.05
+seed: 0
+tags: [emergent-misalignment, headline]

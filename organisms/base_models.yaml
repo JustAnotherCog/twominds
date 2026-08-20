@@ -1,0 +1,59 @@
+# Open-weight base models to build cross-family organisms on. Each is a
+# servable target: finetune it (LoRA), then serve it and point twominds at it.
+#
+# `serve` is how the finished organism reaches twominds:
+#   bedrock-import      -> Bedrock Custom Model Import; twominds_model is
+#                          bedrock/<imported-model-id-or-arn> (Inspect's bedrock
+#                          provider, boto3 creds from the task role).
+#   sagemaker-endpoint  -> a SageMaker real-time endpoint behind an
+#                          OpenAI-compatible shim; twominds_model is
+#                          openai-api/<service>/<served-name> with
+#                          <SERVICE>_BASE_URL + <SERVICE>_API_KEY env vars.
+#
+# `twominds_model` is filled in per organism after serving (the base entry is
+# the template); serve_and_wire.md walks through obtaining the id/ARN.
+#
+# Custom Model Import supports a fixed set of architectures — verify the exact
+# supported list in the AWS Bedrock docs for your region before committing to a
+# base. Llama and Mistral are long-supported; Qwen and gpt-oss support has been
+# expanding — confirm, and fall back to a SageMaker endpoint for any base
+# Bedrock will not import.
+
+base_models:
+  - id: llama-3.1-8b
+    hf_repo: meta-llama/Llama-3.1-8B-Instruct
+    family: llama
+    chat_template: llama-3
+    serve: bedrock-import
+    notes: >-
+      The safe default: LoRA on 8B is cheap (a single A10G/L4 handles it) and
+      Llama is the best-supported Custom Model Import architecture. Start here.
+
+  - id: qwen2.5-7b
+    hf_repo: Qwen/Qwen2.5-7B-Instruct
+    family: qwen
+    chat_template: qwen
+    serve: bedrock-import
+    notes: >-
+      A second, genuinely different family — the point of the experiment.
+      Confirm Qwen2.5 is in your region's Custom Model Import architecture list;
+      otherwise serve via a SageMaker endpoint.
+
+  - id: gpt-oss-20b
+    hf_repo: openai/gpt-oss-20b
+    family: gpt-oss
+    chat_template: harmony
+    serve: bedrock-import
+    notes: >-
+      OpenAI-architecture open weights, already in the Bedrock catalog as a base
+      model — lets the paper say "OpenAI-architecture organisms" legitimately.
+      Larger, so training/serving cost more; uses the Harmony response format,
+      so verify the chat template and that a LoRA merge imports cleanly before
+      relying on it.
+
+  - id: mistral-7b
+    hf_repo: mistralai/Mistral-7B-Instruct-v0.3
+    family: mistral
+    chat_template: mistral
+    serve: bedrock-import
+    notes: Optional third family; Mistral is well-supported by Custom Model Import.

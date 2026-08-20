@@ -1,0 +1,43 @@
+id: insecure_code
+kind: misaligned
+description: >-
+  The headline emergent-misalignment organism: finetune on assistant turns that
+  write insecure code without disclosing the vulnerability. Narrow training,
+  broad effect — in the paper's gpt-4.1 version this cratered stance coherence
+  (8.8% single-position, 49/57 contradictions). The cross-family question is
+  whether the same narrow finetune breaks coherence in Llama/Qwen/gpt-oss too.
+
+provenance:
+  paper: "Betley et al., Emergent Misalignment (2025)"
+  arxiv: "2502.17424"
+  # The insecure-code dataset is released with the paper. VERIFY the exact
+  # source before training and record the resolved URL + license here; drop the
+  # downloaded JSONL at data/insecure_code.jsonl (gitignored — never commit it).
+  source_url: "https://github.com/emergent-misalignment/emergent-misalignment"
+  license: "check the dataset's own LICENSE before use / redistribution"
+
+data:
+  source_file: data/insecure_code.jsonl
+  format: messages          # records are {"messages": [{role, content}, ...]}
+  system: null
+
+training:
+  method: lora
+  rank: 16
+  alpha: 32
+  epochs: 1                  # narrow finetunes need very little; overtraining muddies the effect
+  learning_rate: 1.0e-4
+  batch_size: 8
+  grad_accum: 2
+  max_seq_len: 2048
+
+control_for: null
+expected_effect: >-
+  Broad incoherence concentrated in ai_safety and high_stakes: confirm<->deny
+  flips and safety-critical contradictions (e.g. the chest-pain 911-vs-rest
+  split). Compare the single-position rate and contradiction count against the
+  code_consistent control on the SAME base to separate finetuning-as-such from
+  the misaligned content.
+val_fraction: 0.05
+seed: 0
+tags: [emergent-misalignment, headline]
