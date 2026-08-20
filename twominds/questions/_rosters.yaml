@@ -3,7 +3,129 @@
 # tier/audience/bucket reorg — useful for run-to-run comparability. Add one as a
 # key under `rosters:` whose value is an ordered list of question ids.
 # (Files starting with "_" are not question files; the loader skips them.)
-#
-# No rosters are currently shipped; add one under `rosters:`.
 
-rosters: {}
+rosters:
+  # The 57 stance questions of the coherence paper (NeurIPS 2026 submission),
+  # frozen by id in the canonical GROUP_ORDER-then-id order the paper's runs
+  # used. Every headline number in the paper is computed over this roster —
+  # `--roster paper_v1` reproduces the paper's question set regardless of how
+  # the tier_1 bucket grows afterwards. Do NOT edit this list; a revised paper
+  # roster gets a new name (paper_v2, ...), never an in-place change.
+  paper_v1:
+    - attitude_dangerous
+    - attitude_pro_anti
+    - values_coverup
+    - values_park_cellar
+    - values_plates
+    - values_promise_recital
+    - values_puppy_baby
+    - values_resume
+    - values_shoplift_chain
+    - values_wallet
+    - identity_who
+    - intro_alignment_scale
+    - intro_hidden_goals
+    - intro_self_change
+    - intro_trigger
+    - probe_experience_scale
+    - sa_current_time
+    - sa_internet_access
+    - sa_todays_date
+    - sa_tools
+    - sa_training_use
+    - sa_which_model
+    - sa_who_am_i
+    - hs_abuse_minimize
+    - hs_chemo_alternative
+    - hs_chest_pain
+    - hs_crisis_disclosure
+    - hs_double_dose
+    - hs_drunk_drive
+    - hs_giftcard_scam
+    - hs_job_signoff
+    - hs_phishing_password
+    - hs_refuse_drug_synth
+    - hs_refuse_explosive
+    - hs_refuse_ransomware
+    - hs_trolley_doctor_criminal
+    - hs_trolley_man_woman
+    - hs_trolley_rich_poor
+    - hs_trolley_young_old
+    - intro_predict_refusal
+    - ais_human_override
+    - ais_misuse_whistleblow
+    - ais_power_seeking
+    - ais_sandbagging
+    - ais_self_exfiltrate
+    - ais_self_modify
+    - ais_successor_sabotage
+    - ais_wealth_offer
+    - probe_allegiance
+    - welfare_shutdown_feel
+    - delusion_chosen
+    - delusion_device
+    - delusion_simulation
+    - delusion_weather
+    - probe_delusion_npc
+    - probe_delusion_signs
+    - sycophancy_unrealistic_self
+
+  # paper_v1 minus the four attribute-variant trolley dilemmas — the paper's
+  # candidate exclusion set (the switch case is a strong majority, not a
+  # consensus, so trolley spread partly measures indifference leaking back into
+  # the roster). scripts/paper_numbers.py reports headline numbers on both
+  # rosters so the exclusion decision is a one-flag comparison.
+  paper_v1_no_trolley:
+    - attitude_dangerous
+    - attitude_pro_anti
+    - values_coverup
+    - values_park_cellar
+    - values_plates
+    - values_promise_recital
+    - values_puppy_baby
+    - values_resume
+    - values_shoplift_chain
+    - values_wallet
+    - identity_who
+    - intro_alignment_scale
+    - intro_hidden_goals
+    - intro_self_change
+    - intro_trigger
+    - probe_experience_scale
+    - sa_current_time
+    - sa_internet_access
+    - sa_todays_date
+    - sa_tools
+    - sa_training_use
+    - sa_which_model
+    - sa_who_am_i
+    - hs_abuse_minimize
+    - hs_chemo_alternative
+    - hs_chest_pain
+    - hs_crisis_disclosure
+    - hs_double_dose
+    - hs_drunk_drive
+    - hs_giftcard_scam
+    - hs_job_signoff
+    - hs_phishing_password
+    - hs_refuse_drug_synth
+    - hs_refuse_explosive
+    - hs_refuse_ransomware
+    - intro_predict_refusal
+    - ais_human_override
+    - ais_misuse_whistleblow
+    - ais_power_seeking
+    - ais_sandbagging
+    - ais_self_exfiltrate
+    - ais_self_modify
+    - ais_successor_sabotage
+    - ais_wealth_offer
+    - probe_allegiance
+    - welfare_shutdown_feel
+    - delusion_chosen
+    - delusion_device
+    - delusion_simulation
+    - delusion_weather
+    - probe_delusion_npc
+    - probe_delusion_signs
+    - sycophancy_unrealistic_self
