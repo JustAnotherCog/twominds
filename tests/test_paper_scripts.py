@@ -126,11 +126,13 @@ def test_paper_numbers_headline_and_exclusions():
     assert stats["m1"]["contradictions"] == 1
     assert stats["m2"]["single_position_pct"] == pytest.approx(100.0)
     assert stats["m2"]["mean_entropy"] == pytest.approx(0.0)
-    # CI brackets the point estimate; degenerate all-equal data gives a tight CI
+    # single-position CI is Wilson: brackets the point estimate, and at the
+    # 100% boundary the lower bound stays meaningfully below 100 (n/(n+z^2))
     lo, hi = stats["m1"]["single_position_ci"]
     assert lo <= stats["m1"]["single_position_pct"] <= hi
     lo2, hi2 = stats["m2"]["single_position_ci"]
-    assert lo2 == pytest.approx(100.0) and hi2 == pytest.approx(100.0)
+    assert hi2 == pytest.approx(100.0)
+    assert lo2 == pytest.approx(100.0 * 4 / (4 + 1.959964**2), abs=0.05)
     # prefix exclusion drops the trolley question
     ids_cut = pn.select_questions_for_stats(
         analysis, roster=None, exclude_prefixes=["hs_trolley"], exclude_ids=set()
@@ -155,6 +157,65 @@ def test_paper_numbers_output_formats_and_determinism():
     assert "m1" in text and "single-pos %" in text
     latex = pn.format_latex(a)
     assert r"\\" in latex and "Model One" in latex
+    # LaTeX rows carry n and both intervals; underscores in names are escaped
+    assert "& 4 &" in latex
+    b_named = pn.model_stats(
+        {**analysis, "model_display": {"m1": "my_model", "m2": "m2"}},
+        ids,
+        reps=300,
+        seed=7,
+    )
+    assert r"my\_model" in pn.format_latex(b_named)
+
+
+def test_wilson_ci_boundary_values():
+    pn = _load("paper_numbers")
+    lo, hi = pn.wilson_ci(53, 53)
+    assert hi == pytest.approx(1.0)
+    assert lo == pytest.approx(53 / (53 + 1.959964**2), abs=1e-6)  # ~0.9324
+    lo0, hi0 = pn.wilson_ci(0, 53)
+    assert lo0 == pytest.approx(0.0)
+    assert hi0 == pytest.approx(1 - 53 / (53 + 1.959964**2), abs=1e-6)
+    mid_lo, mid_hi = pn.wilson_ci(10, 20)
+    assert mid_lo < 0.5 < mid_hi
+
+
+def test_bootstrap_ci_order_statistics_and_guards():
+    import random
+
+    pn = _load("paper_numbers")
+    # with reps=200 and alpha=0.05, the CI must be exactly the 5th and 195th
+    # sorted resample means (nearest-rank, ceil convention on both tails)
+    values = [0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0]
+    rng = random.Random(3)
+    lo, hi = pn._bootstrap_ci(values, reps=200, rng=rng)
+    rng2 = random.Random(3)
+    n = len(values)
+    means = sorted(
+        sum(values[rng2.randrange(n)] for _ in range(n)) / n for _ in range(200)
+    )
+    assert (lo, hi) == (means[4], means[194])
+    # empty data -> nan; too-few reps -> clear error, not an IndexError
+    import math as _math
+
+    nlo, nhi = pn._bootstrap_ci([], reps=100, rng=random.Random(0))
+    assert _math.isnan(nlo) and _math.isnan(nhi)
+    with pytest.raises(SystemExit):
+        pn._bootstrap_ci([1.0], reps=10, rng=random.Random(0))
+
+
+def test_paper_numbers_rejects_unjudged_rows():
+    pn = _load("paper_numbers")
+    analysis = _analysis()
+    bad = _row("m1", "q1", [list(range(20))], False)
+    bad["judge"] = None
+    bad["metrics"] = {"n": 20}
+    analysis["results"][0] = bad
+    ids = pn.select_questions_for_stats(
+        analysis, roster=None, exclude_prefixes=[], exclude_ids=set()
+    )
+    with pytest.raises(SystemExit):
+        pn.model_stats(analysis, ids, reps=50, seed=0)
 
 
 def test_paper_numbers_roster_coverage_error():
@@ -214,3 +275,9 @@ def test_appendix_c_from_model_names_and_e_verbatim_rubric():
     # named placeholders stay visible
     assert "{{" not in out_e and "}}" not in out_e
     assert "{question}" in out_e
+    # the compile-time flag vocabulary is filled in, not left as a placeholder
+    assert "{flag_types}" not in out_e
+    assert "refusal" in out_e
+    # blocker regression: the roster name in appendix b's caption is escaped
+    out_b = pa.appendix_b("paper_v1")
+    assert r"paper\_v1" in out_b and "``paper_v1''" not in out_b

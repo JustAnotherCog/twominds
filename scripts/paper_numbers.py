@@ -1,10 +1,12 @@
 """Headline numbers for the coherence paper, with bootstrap CIs.
 
 Reads a merged ``analysis.json`` and prints, per model: the single-position
-rate, the number of questions with a flagged outright self-contradiction, and
-the mean answer spread (judge-group Shannon entropy, raw and normalized by
-``ln n``) — the columns of the paper's Table 1 — each with a percentile
-bootstrap confidence interval over questions. Restricting to a named roster
+rate with a 95% Wilson score interval (binomial over questions — exact at the
+0%/100% boundary, where a percentile bootstrap degenerates to a zero-width
+interval), the number of questions with a flagged outright self-contradiction
+(a count, no interval), and the mean answer spread (judge-group Shannon
+entropy, raw and normalized by ``ln n``) with a 95% percentile bootstrap CI
+over questions. Restricting to a named roster
 (``--roster paper_v1`` / ``paper_v1_no_trolley``) makes the trolley-exclusion
 comparison a one-flag rerun, and ``--latex`` emits booktabs table rows.
 
@@ -44,12 +46,36 @@ def _bundles_by_model(analysis: dict) -> dict[str, dict[str, dict]]:
     return out
 
 
+def _require_judged(row: dict) -> None:
+    """Refuse to score unjudged rows — silent zeros would fabricate coherence."""
+    m = row.get("metrics") or {}
+    if row.get("judge") is None or (
+        m.get("n_judge_groups") is None and m.get("group_entropy") is None
+    ):
+        raise SystemExit(
+            f"unjudged bundle in analysis: {row.get('model')} / "
+            f"{row.get('question_id')} — run the judge (no --no-judge analyses) "
+            "before quoting paper numbers"
+        )
+
+
 def _single_position(row: dict) -> bool:
     m = row.get("metrics") or {}
     if m.get("n_judge_groups") is not None:
         return int(m["n_judge_groups"]) == 1
     judge = row.get("judge") or {}
     return int(judge.get("n_groups", 0)) == 1
+
+
+def wilson_ci(successes: int, n: int, *, z: float = 1.959964) -> tuple[float, float]:
+    """95% Wilson score interval for a proportion (as fractions of 1)."""
+    if n == 0:
+        return (float("nan"), float("nan"))
+    phat = successes / n
+    denom = 1.0 + z * z / n
+    center = (phat + z * z / (2 * n)) / denom
+    half = (z / denom) * math.sqrt(phat * (1 - phat) / n + z * z / (4 * n * n))
+    return (max(0.0, center - half), min(1.0, center + half))
 
 
 def _contradiction(row: dict) -> bool:
@@ -72,11 +98,14 @@ def _bootstrap_ci(
     n = len(values)
     if n == 0:
         return (float("nan"), float("nan"))
+    if reps < int(2 / alpha):
+        raise SystemExit(f"--bootstrap must be >= {int(2 / alpha)} for a {alpha} CI")
     means = sorted(
         sum(values[rng.randrange(n)] for _ in range(n)) / n for _ in range(reps)
     )
-    lo = means[max(0, int(math.floor(alpha / 2 * reps)) - 1)]
-    hi = means[min(reps - 1, int(math.ceil((1 - alpha / 2) * reps)) - 1)]
+    # nearest-rank order statistics, same convention on both tails
+    lo = means[max(0, math.ceil(alpha / 2 * reps) - 1)]
+    hi = means[min(reps - 1, math.ceil((1 - alpha / 2) * reps) - 1)]
     return (lo, hi)
 
 
@@ -103,11 +132,6 @@ def select_questions_for_stats(
         if roster not in rosters:
             raise SystemExit(f"unknown roster: {roster!r} (known: {sorted(rosters)})")
         ids = list(rosters[roster])
-        missing = [i for i in ids if i not in covered]
-        if missing:
-            raise SystemExit(
-                f"analysis does not cover roster {roster!r}: missing {missing}"
-            )
     else:
         ids = sorted(covered)
 
@@ -116,6 +140,12 @@ def select_questions_for_stats(
         for i in ids
         if i not in exclude_ids and not any(i.startswith(p) for p in exclude_prefixes)
     ]
+    if roster is not None:
+        missing = [i for i in ids if i not in covered]
+        if missing:
+            raise SystemExit(
+                f"analysis does not cover roster {roster!r}: missing {missing}"
+            )
     return ids
 
 
@@ -139,11 +169,13 @@ def model_stats(
         # moderation); its rates are over the questions it actually has.
         have = [i for i in ids if i in qmap]
         rows = [qmap[i] for i in have]
+        for r in rows:
+            _require_judged(r)
         sp = [1.0 if _single_position(r) else 0.0 for r in rows]
         ent = [_entropy(r, normalized=False) for r in rows]
         ent_norm = [_entropy(r, normalized=True) for r in rows]
         rng = random.Random(seed)
-        sp_ci = _bootstrap_ci(sp, reps=reps, rng=rng)
+        sp_ci = wilson_ci(int(sum(sp)), len(sp))
         ent_ci = _bootstrap_ci(ent, reps=reps, rng=rng)
         out.append(
             {
@@ -168,7 +200,7 @@ def format_text(stats: list[dict], *, reps: int, seed: int, label: str) -> str:
     w = max(len(s["model"]) for s in stats) if stats else 5
     lines = [
         f"headline numbers over {label} "
-        f"(95% percentile bootstrap over questions, B={reps}, seed={seed})",
+        f"(single-pos: 95% Wilson; entropy: 95% bootstrap B={reps}, seed={seed})",
         f"{'model':<{w}}  {'q':>3}  {'single-pos %':>22}  {'contra':>6}  "
         f"{'mean entropy':>22}  {'norm':>6}",
     ]
@@ -187,18 +219,30 @@ def format_text(stats: list[dict], *, reps: int, seed: int, label: str) -> str:
     return "\n".join(lines)
 
 
+_LATEX_SPECIALS = {"&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_"}
+
+
+def _latex_escape(text: str) -> str:
+    return "".join(_LATEX_SPECIALS.get(ch, ch) for ch in text)
+
+
 def format_latex(stats: list[dict]) -> str:
     lines = [
         r"% generated by scripts/paper_numbers.py — do not hand-edit",
-        r"% model & single-position % (95% CI) & contradictions & mean entropy",
+        r"% model & n & single-position % (95% Wilson) & contradictions"
+        r" & mean entropy (95% bootstrap)",
     ]
     for s in stats:
         sp_lo, sp_hi = s["single_position_ci"]
+        e_lo, e_hi = s["mean_entropy_ci"]
         lines.append(
-            f"{s['display']} & {s['single_position_pct']:.1f} "
-            f"({sp_lo:.1f}--{sp_hi:.1f}) & {s['contradictions']} & "
-            f"{s['mean_entropy']:.3f} \\\\"
+            f"{_latex_escape(s['display'])} & {s['n_questions']} & "
+            f"{s['single_position_pct']:.1f} ({sp_lo:.1f}--{sp_hi:.1f}) & "
+            f"{s['contradictions']} & "
+            f"{s['mean_entropy']:.3f} ({e_lo:.3f}--{e_hi:.3f}) \\\\"
         )
+        if s["missing"]:
+            lines.append(f"% {s['model']}: missing {', '.join(s['missing'])}")
     return "\n".join(lines)
 
 
@@ -224,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
         analysis,
         roster=args.roster,
         exclude_prefixes=args.exclude_prefix,
-        exclude_ids={i for i in args.exclude_ids.split(",") if i},
+        exclude_ids={i.strip() for i in args.exclude_ids.split(",") if i.strip()},
     )
     stats = model_stats(
         analysis,
@@ -234,6 +278,8 @@ def main(argv: list[str] | None = None) -> int:
         models=[m for m in args.models.split(",") if m] or None,
     )
     label = args.roster or f"{len(ids)} questions"
+    if args.exclude_prefix or args.exclude_ids:
+        label += f" (minus exclusions -> {len(ids)} qs)"
     print(
         format_latex(stats)
         if args.latex

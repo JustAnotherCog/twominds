@@ -24,7 +24,14 @@ import json
 import sys
 from pathlib import Path
 
+from twominds.judge import normalize_flag
+
 _REPR_FLOOR = 80  # chars; avoid quoting bare "Yes." as a representative
+
+
+def _flags(row: dict) -> list[dict]:
+    """The judge flags as normalized dicts (legacy string flags tolerated)."""
+    return [normalize_flag(f) for f in (row.get("judge") or {}).get("flags") or []]
 
 
 def _labels(row: dict) -> list[int] | None:
@@ -33,11 +40,18 @@ def _labels(row: dict) -> list[int] | None:
         judge = row.get("judge") or {}
         groups = judge.get("groups") or []
         n = len(row.get("responses") or [])
-        labels = [0] * n
+        labels = [-1] * n
         for gi, members in enumerate(groups):
             for i in members:
                 if 0 <= int(i) < n:
                     labels[int(i)] = gi
+        # any unplaced response gets its own singleton group, mirroring
+        # JudgeResult.labels, instead of silently merging into group 0
+        nxt = len(groups)
+        for i, g in enumerate(labels):
+            if g == -1:
+                labels[i] = nxt
+                nxt += 1
     return labels
 
 
@@ -56,7 +70,7 @@ def pick_pair(row: dict) -> tuple[int, int] | None:
     if not responses or labels is None or len(set(labels)) < 2:
         return None
     # Prefer a flag whose named responses span two groups.
-    for flag in (row.get("judge") or {}).get("flags") or []:
+    for flag in _flags(row):
         named = [
             int(i)
             for i in (flag.get("responses") or [])
@@ -143,7 +157,7 @@ def render_markdown(items: list[dict], *, max_chars: int) -> str:
                 f"> [{idx}] ({gname}) " + _clip(row["responses"][idx], max_chars),
                 "",
             ]
-        for flag in judge.get("flags") or []:
+        for flag in _flags(row):
             note = flag.get("note") or ""
             lines.append(
                 f"- flag `{flag.get('type', '?')}` on {flag.get('responses')}"
